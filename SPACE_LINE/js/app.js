@@ -182,13 +182,13 @@ $("planet-nav").onclick = (e) => {
       );
   }
 };
-$("overview").onclick = () => exploreOverview(true);
+$("overview").onclick = () => window.SpaceSolar?.overview();
 $("routes").onclick = () => {
   const show = $("routes").getAttribute("aria-pressed") !== "true";
   $("routes").setAttribute("aria-pressed", String(show));
   $("routes").textContent = show ? "航路を隠す" : "航路を表示";
   window.SpaceSolar?.setRoutes(show);
-  if (show) exploreOverview(true);
+  if (show) window.SpaceSolar?.overview();
 };
 $("my-poster").onclick = () => showPoster();
 
@@ -215,7 +215,7 @@ async function ensureSolar() {
           reject(Error("3Dを表示できません。別のブラウザでお試しください。")),
         { once: true },
       );
-      import("../solar/solar.bundle.js?v=20261115-84").catch(reject);
+      import("../solar/solar.bundle.js?v=109").catch(reject);
     });
   }
   await solarLoading;
@@ -227,6 +227,8 @@ async function exploreOverview(overview = true, planetId = selectedPlanet) {
   void refresh();
   const request=viewerRequest;
   if(!ready) $("loader").hidden=false;
+  $("overview").disabled = true;
+  $("routes").disabled = true;
   $("panel").innerHTML = "";
   $("panel").className = "panel";
   $("my-poster").hidden = !myRecord;
@@ -245,9 +247,15 @@ async function exploreOverview(overview = true, planetId = selectedPlanet) {
     window.SpaceSolar?.setBrowseOnly(!!myRecord);
     if (overview || myRecord) window.SpaceSolar?.overview();
     else window.SpaceSolar?.focus(planetId);
+    window.SpaceSolar?.setRoutes($("routes").getAttribute("aria-pressed") === "true");
+    $("overview").disabled = false;
+    $("routes").disabled = false;
+    $("overview").removeAttribute("title");
+    $("routes").removeAttribute("title");
     renderRecords();
   } catch (err) {
     if(request!==viewerRequest)return;
+    $("overview").title = $("routes").title = "3D表示に対応したブラウザでご利用ください。";
     if(myRecord || overview){
       $("panel").innerHTML='<div class="overview-fallback"><h2>太陽系</h2><p>この端末では3Dを表示できません。</p><div class="overview-planets">'+Object.entries(names).map(([id,name])=>`<figure><img src="assets/planet-preview-hd/${id}.webp" alt=""><figcaption>${name}</figcaption></figure>`).join('')+'</div></div>';
     }else enterFlatPlanet(planetId);
