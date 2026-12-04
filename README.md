@@ -1,51 +1,42 @@
 # SPACE LINE
 
-未来創造展で使う、宇宙旅行のチェックインシステムです。
-名前やアバターを入力して星を選ぶと、QRコード付きの記念ポスターを作れます。
+未来創造展の予約・チェックインシステムです。
+星とアバターを選ぶと、QRコード付きの記念ポスターを作れます。
 
-[デモを開く](https://thpi11a91104.github.io/space-line/SPACE_LINE/)
+公開先：https://spaceline-hal.pages.dev/
 
-## 起動方法
+## 起動
 
-Node.js をインストールして、次のコマンドで起動します。
+Node.js 22 以降を使います。リポジトリのルートで実行してください。
 
 ```sh
-cd SPACE_LINE
-npm start
+npm --prefix SPACE_LINE ci
+npm --prefix SPACE_LINE run db:init
+npm --prefix SPACE_LINE start
 ```
 
-ブラウザーで `http://localhost:3000` を開いてください。
-Windows は `start.cmd` からも起動できます。
-
-GitHub Pages ではブラウザー内に記録を保存します。
-サーバーを起動すると、同じサーバーに接続した端末で記録を共有できます。
-QRコードの生成にはインターネット接続が必要です。
+ローカルの記録と本番の記録は別です。
 
 ## 主なファイル
 
-ファイルは `SPACE_LINE` フォルダーに入っています。
+- `SPACE_LINE/js/app.js`：入力と画面の切り替え
+- `SPACE_LINE/js/qr-adapter.js`：QRコード（username と avatarId）
+- `SPACE_LINE/js/planet-qr-poster.js`：ポスター画像
+- `SPACE_LINE/js/poster-page.js`：画像の保存とボタン
+- `SPACE_LINE/solar/solar.js`：太陽系の表示
+- `SPACE_LINE/css/app.css`：画面のデザイン
+- `cloudflare/worker.mjs`：チェックインの受付と共有
+- `cloudflare/schema.sql`：D1 のテーブル
 
-- `index.html`：入口ページ
-- `css/app.css`：画面のデザイン
-- `js/app.js`：入力、画面の切り替え、チェックイン
-- `js/qr-adapter.js`：QRコードの生成
-- `js/planet-qr-poster.js`：ポスター画像の生成
-- `js/poster-page.js`：ポスターの表示と保存
-- `solar/solar.js`：太陽系の3D表示
-- `server.js`：記録の保存と共有
+## 公開
 
-## 変更するとき
+`npm --prefix SPACE_LINE run build` で `dist` を作り、Cloudflare Pages にアップロードします。
+本番の D1 は `spaceline-checkins`、バインディング名は `DB` です。
+`dist` に開発用ファイルや参加者データは入りません。
 
-`solar/solar.js` を変更した場合は、`SPACE_LINE` フォルダーでビルドします。
+同じブラウザーでは一度だけチェックインできます。保存済みの記録は再表示できます。
+ブラウザーのデータを消した場合や別の端末では本人の記録を復元できません。
+3D体験のリンクは `SPACE_LINE/index.html` の `space-line-3d-url` に設定します。
 
-```sh
-npm ci
-npm run build:solar
-```
-
-QRコードの項目を変えるときは、読み取り側と合わせて確認してください。
-3D体験のリンクは `index.html` の `space-line-3d-url` に設定します。
-
-参加者の記録は `data/checkins.json` に保存されます。このデータは GitHub にアップロードしないでください。
-
-素材の出典は [credits.html](SPACE_LINE/credits.html) に記載しています。
+変更後の確認：`npm --prefix SPACE_LINE test`
+素材の出典：[credits.html](SPACE_LINE/credits.html)

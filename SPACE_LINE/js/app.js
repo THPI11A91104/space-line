@@ -1,6 +1,6 @@
 import { createPlanetQrPoster } from "./planet-qr-poster.js?v=103";
 import { coordinateText } from "./landing-coordinates.js";
-import { displayPoster } from "./poster-page.js?v=105";
+import { displayPoster } from "./poster-page.js?v=107";
 
 function voyageTime(createdAt) {
   const date = new Date(createdAt);
@@ -34,13 +34,11 @@ function currentAvatarId(id) {
   if (avatarIds.includes(value)) return value;
   return legacyAvatars[value - 1] ?? avatarIds[0];
 }
-const testMode = new URLSearchParams(location.search).get("test") !== "0";
 const displayNames = { ...names, earth: "地球" };
 const key = "space-line-v2";
 let planetViewer = null, viewerRequest = 0;
 let selectedPlanet = "moon";
 let records = [],
-  shared = false,
   ready = false,
   profile = null,
   myRecord = null;
@@ -99,53 +97,58 @@ function message(text) {
   $("dialog").showModal();
 }
 
+let cursor = 0;
+let refreshing = null;
+async function requestApi(path, data) {
+  const response = await fetch(`./api/${path}`, {
+    method: data ? "POST" : "GET",
+    cache: "no-store",
+    headers: data ? { "Content-Type": "application/json" } : {},
+    body: data ? JSON.stringify(data) : undefined,
+    signal: AbortSignal.timeout(10000),
+  });
+  const result = await response.json();
+  if (!response.ok) throw Error(result.error || "接続できませんでした。もう一度お試しください。");
+  return result;
+}
 async function connect() {
-  try {
-    if (location.hostname.endsWith(".github.io")) throw Error("Static hosting");
-    const response = await fetch("./api/state", {
-      cache: "no-store",
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!response.ok) throw Error();
-    const data = await response.json();
-    if (data.service !== "space-line") throw Error();
-    shared = true;
-    records = data.records;
-    $("mode").textContent = "共有モード · 2秒ごとに更新";
-    setInterval(refresh, 2000);
-  } catch {
-    try {
-      records = JSON.parse(localStorage.getItem(key + "-records")) || [];
-    } catch {
-      records = [];
-    }
-    $("mode").textContent = "";
-    window.addEventListener("storage", () => {
-      try {
-        records = JSON.parse(localStorage.getItem(key + "-records")) || [];
-        renderRecords();
-      } catch {}
-    });
+  const data = await requestApi("state");
+  if (data.service !== "space-line") throw Error("接続先を確認してください。");
+  records = data.records;
+  cursor = data.cursor || 0;
+  const session = await requestApi("session", { clientId });
+  myRecord = session.record;
+  if (myRecord) {
+    localStorage.setItem(key + "-record", myRecord.id);
+    profile = myRecord;
   }
-  myRecord =
-    records.find((r) => r.id === localStorage.getItem(key + "-record")) || null;
   renderRecords();
+  $("mode").textContent = "";
 }
 async function refresh() {
-  try {
-    const response = await fetch("./api/state", {
-      cache: "no-store",
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!response.ok) throw Error();
-    const data = await response.json();
-    records = data.records;
-    renderRecords();
-    $("mode").textContent = "共有モード · 2秒ごとに更新";
-  } catch {
-    $("mode").textContent = "接続が不安定です · 再接続中";
-  }
+  if (refreshing) return refreshing;
+  refreshing = (async () => {
+    try {
+      const data = await requestApi(`state?since=${cursor}`);
+      if (data.service !== "space-line") throw Error("Invalid service");
+      const merged = new Map((data.partial ? records : []).map(record => [record.id, record]));
+      for (const record of data.records) merged.set(record.id, record);
+      records = [...merged.values()];
+      cursor = data.cursor || 0;
+      renderRecords();
+      $("mode").textContent = "";
+    } catch {
+      $("mode").textContent = "接続が不安定です · 再接続中";
+    } finally { refreshing = null; }
+  })();
+  return refreshing;
 }
+setInterval(() => {
+  if (!document.hidden && document.body.dataset.view === "space") void refresh();
+}, 30000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && document.body.dataset.view === "space") void refresh();
+});
 function renderRecords() {
   for (const record of records) record.avatarId = currentAvatarId(record.avatarId);
   if (myRecord) myRecord.avatarId = currentAvatarId(myRecord.avatarId);
@@ -221,6 +224,7 @@ async function exploreOverview(overview = true, planetId = selectedPlanet) {
   if(pendingMessage()) return writeMessage();
   rememberRoute(overview || myRecord ? 'overview' : 'planet');
   setView("space");
+  void refresh();
   const request=viewerRequest;
   if(!ready) $("loader").hidden=false;
   $("panel").innerHTML = "";
@@ -230,8 +234,8 @@ async function exploreOverview(overview = true, planetId = selectedPlanet) {
   $("planet-nav").hidden=false;
   $("space-checkin").hidden=true;
   $("space-find-free").hidden=true;
-  $("back-form").hidden = !!myRecord && !testMode;
-  $("back-form").textContent=myRecord?'もう一度体験する':'星を選び直す';
+  $("back-form").hidden = !!myRecord;
+  $("back-form").textContent="星を選び直す";
   document.querySelector(".space-target-caption small").textContent=myRecord?"SOLAR SYSTEM":"LANDING POINT";
   $("space-target-name").textContent=myRecord?'太陽系を見渡す':'星を選んで、近づこう';
   try {
@@ -321,7 +325,7 @@ function createFlatViewer(host,id,onTarget,onStatus){
   onStatus('この端末では矢印で地点を選べます。');
   return {setRecords(value){rows=value;update();},findFree(){for(let n=1;n<=128;n++){const i=(index+n)%128;if(!rows.some(r=>r.slotId===`${id}-${String(i+1).padStart(2,'0')}`)){index=i;update();return true;}}return false;},dispose(){host.replaceChildren();}};
 }
-$("back-form").onclick = () => myRecord ? confirmNewParticipant() : explore();
+$("back-form").onclick = explore;
 let spaceTarget=null;
 window.addEventListener('space-target',e=>{
   spaceTarget=myRecord?null:e.detail;const target=spaceTarget;
@@ -333,31 +337,6 @@ window.addEventListener('space-target',e=>{
 $("space-checkin").onclick=()=>{if(spaceTarget)window.dispatchEvent(new CustomEvent('space-spot',{detail:spaceTarget}));};
 $("space-find-free").onclick=()=>{if(!window.SpaceSolar?.findFree())message('この星は満員です。別の星を選んでください。');};
 
-function newParticipant() {
-  clientId = uuid();
-  localStorage.setItem(key + "-client", clientId);
-  if(myRecord)sessionStorage.removeItem(key + "-message-" + myRecord.id);
-  localStorage.removeItem(key + "-pending-record");
-  localStorage.removeItem(key + "-record");
-  sessionStorage.removeItem(key + "-profile");
-  profile = null;
-  myRecord = null;
-  selectedPlanet="moon";
-  window.SpaceSolar?.setBrowseOnly(false);
-  document.body.dataset.browseOnly="false";
-  restoringRoute=true;registration();restoringRoute=false;
-}
-function confirmNewParticipant() {
-  if (!testMode) return;
-  $("dialog").innerHTML =
-    '<h2>もう一度体験しますか？</h2><p>入力画面からやり直します。これまでのチェックインは残ります。</p><div class="actions"><button id="confirm-new" class="primary">もう一度体験する</button><button id="cancel-new">戻る</button></div>';
-  $("cancel-new").onclick = () => $("dialog").close();
-  $("confirm-new").onclick = () => {
-    $("dialog").close();
-    newParticipant();
-  };
-  $("dialog").showModal();
-}
 const visitDates = ["2127-01-23", "2127-01-24"];
 
 function registration() {
@@ -377,10 +356,9 @@ function registration() {
   `;
   if (myRecord) {
     $("panel").innerHTML =
-      `<h1>おかえりなさい。</h1><p>${escape(myRecord.username)}さんの旅の記録が残っています。</p><div class="actions"><button id="resume-poster" class="primary">${pendingMessage()?"続きからポスターをつくる":"作成済みのポスターを見る"}</button>${pendingMessage()?"":'<button id="resume-space">みんなの宇宙を見る</button>'}${testMode ? '<button id="new-person">もう一度体験する</button>' : ''}</div>`;
+      `<h1>おかえりなさい。</h1><p>${escape(myRecord.username)}さんの旅の記録が残っています。</p><div class="actions"><button id="resume-poster" class="primary">${pendingMessage()?"続きからポスターをつくる":"作成済みのポスターを見る"}</button>${pendingMessage()?"":'<button id="resume-space">みんなの宇宙を見る</button>'}</div>`;
     $("resume-poster").onclick = pendingMessage()?writeMessage:showPoster;
     if($("resume-space")) $("resume-space").onclick = () => exploreOverview(true);
-    if (testMode) $("new-person").onclick = confirmNewParticipant;
     return;
   }
   $("nickname").value = profile?.username || "";
@@ -438,31 +416,8 @@ window.addEventListener("space-spot", async (e) => {
         planetId,
         slotId,
       };
-      if (shared) {
-        const res = await fetch("./api/checkin", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(data),
-        });
-        const result = await res.json();
-        if (!res.ok) throw Error(result.error || "登録に失敗しました。");
-        myRecord = result;
-        await refresh();
-      } else {
-        records = JSON.parse(localStorage.getItem(key + "-records") || "[]");
-        if (records.some((r) => r.slotId === slotId))
-          throw Error("この地点は選ばれました。別の地点を選んでください。");
-        myRecord = {
-          ...data,
-          id: uuid(),
-          ticketId: "SL-" + String(records.length + 1).padStart(4, "0"),
-          createdAt: new Date().toISOString(),
-          message: "",
-        };
-        records.push(myRecord);
-        localStorage.setItem(key + "-records", JSON.stringify(records));
-        renderRecords();
-      }
+      myRecord = await requestApi("checkin", data);
+      await refresh();
       localStorage.setItem(key + "-record", myRecord.id);
       localStorage.setItem(key + "-pending-record", myRecord.id);
       $("dialog").close();
@@ -540,22 +495,8 @@ function writeMessage() {
     button.disabled = true;
     try {
       const text = $("message").value.trim();
-      if (shared) {
-        const res = await fetch("./api/message", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ clientId, id: myRecord.id, message: text }),
-        });
-        if (!res.ok)
-          throw Error("保存できませんでした。もう一度お試しください。");
-        myRecord = await res.json();
-        await refresh();
-      } else {
-        myRecord.message = text;
-        records = records.map((r) => (r.id === myRecord.id ? myRecord : r));
-        localStorage.setItem(key + "-records", JSON.stringify(records));
-        renderRecords();
-      }
+      myRecord = await requestApi("message", { clientId, id: myRecord.id, message: text });
+      await refresh();
       localStorage.removeItem(key + "-pending-record");
       sessionStorage.removeItem(key + "-message-" + myRecord.id);
       await showPoster();
@@ -585,9 +526,7 @@ async function showPoster() {
     displayPoster($("panel"), {
       ...result,
       ticketId: record.ticketId,
-      testMode,
       onReturn: () => exploreOverview(true),
-      onRestart: confirmNewParticipant,
     });
     $("my-poster").hidden = false;
   } catch (err) {
@@ -598,8 +537,17 @@ async function showPoster() {
     console.error(err);
   }
 }
-await connect();
-let savedRoute;
-try { savedRoute=JSON.parse(sessionStorage.getItem(key+'-route')); } catch {}
-await restoreRoute(savedRoute);
-
+async function startApp() {
+  $("panel").innerHTML = '<p role="status">旅の記録を確認しています…</p>';
+  try {
+    await connect();
+    let savedRoute;
+    try { savedRoute = JSON.parse(sessionStorage.getItem(key + '-route')); } catch {}
+    await restoreRoute(savedRoute);
+  } catch {
+    $("mode").textContent = "接続できません";
+    $("panel").innerHTML = '<h1>接続を確認してください</h1><p>チェックインにはインターネット接続が必要です。</p><button id="retry-connect" class="primary">再接続</button>';
+    $("retry-connect").onclick = startApp;
+  }
+}
+await startApp();

@@ -1,0 +1,8 @@
+name = "spaceline-hal"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-12-04"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "spaceline-checkins"
+database_id = "db36984f-3505-4780-bcba-75387f4b028b"

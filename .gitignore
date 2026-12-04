@@ -3,3 +3,7 @@ node_modules/
 .DS_Store
 Thumbs.db
 SPACE_LINE/data/*.tmp
+dist/
+.wrangler/
+*.zip
+SPACE_LINE/data/checkins.json

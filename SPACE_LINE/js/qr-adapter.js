@@ -1,6 +1,6 @@
 "use strict";
 
-import QRCode from 'https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm';
+import QRCode from 'qrcode';
 
 window.SpaceLineQR = {
 

@@ -24,16 +24,15 @@ function setupPosterSave(link, hint, url) {
   };
 }
 
-export function displayPoster(panel, { url, qrDataUrl, ticketId, testMode, onReturn, onRestart }) {
+export function displayPoster(panel, { url, qrDataUrl, ticketId, onReturn }) {
   panel.innerHTML = `
     <button type="button" class="poster-preview" aria-label="QRコードを拡大" aria-haspopup="dialog">
       <img class="poster-image" alt="宇宙旅行記念ポスター">
     </button>
-    <div class="actions poster-actions ${testMode ? "" : "poster-live"}">
+    <div class="actions poster-actions poster-live">
       <a class="button primary" id="download">画像を保存</a>
       <a class="button" id="experience-3d" aria-disabled="true">3D体験（準備中）</a>
       <button id="all">宇宙に戻る</button>
-      ${testMode ? '<button id="next-person">もう一度体験する</button>' : ""}
     </div>
     <button type="button" class="show-qr">QRコードを表示</button>
     <p class="hint" id="save-hint" aria-live="polite"></p>
@@ -70,6 +69,5 @@ export function displayPoster(panel, { url, qrDataUrl, ticketId, testMode, onRet
     link.textContent = "3D体験へ ↗";
   }
   panel.querySelector("#all").onclick = onReturn;
-  if (testMode) panel.querySelector("#next-person").onclick = onRestart;
 }
 
