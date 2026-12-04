@@ -3,10 +3,20 @@
   top: 0;
   left: 0;
   right: 0;
-  padding: 20px 22px;
+  padding: calc(20px + env(safe-area-inset-top, 0px)) max(22px, env(safe-area-inset-right, 0px)) 20px max(22px, env(safe-area-inset-left, 0px));
   display: flex;
   justify-content: space-between;
   pointer-events: none;
+}
+body:not([data-view="space"]) > .top {
+  position: relative;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+body:has(#form) > .top,
+body:has(.panel.poster) > .top {
+  display: none;
 }
 .top span {
   font-size: 11px;
@@ -79,7 +89,7 @@ button:disabled {
 }
 #planet-nav {
   position: fixed;
-  top: 64px;
+  top: calc(64px + env(safe-area-inset-top, 0px));
   left: 12px;
   right: 12px;
   display: flex;
@@ -161,7 +171,7 @@ a {
 }
 @media (max-width: 600px) {
   .top {
-    padding: 18px 15px;
+    padding: calc(18px + env(safe-area-inset-top, 0px)) max(15px, env(safe-area-inset-right, 0px)) 18px max(15px, env(safe-area-inset-left, 0px));
   }
   .top span {
     max-width: 135px;
@@ -418,9 +428,12 @@ body[data-view="form"] {
 }
 body[data-view="form"] .panel,
 body[data-view="form"] .panel.poster {
-  margin-top: calc(82px + env(safe-area-inset-top, 0px));
+  margin-top: 16px;
   margin-bottom: calc(32px + env(safe-area-inset-bottom, 0px));
   min-width: 0;
+}
+body[data-view="form"]:has(#form) .panel {
+  margin-top: calc(20px + env(safe-area-inset-top, 0px));
 }
 .poster-image {
   display: block;
@@ -480,7 +493,7 @@ body[data-view="picker"] #mode {
   position: relative;
   width: 100%;
   max-width: 760px;
-  margin: 70px auto 0;
+  margin: 16px auto 0;
   padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
 }
 .inspect-heading h1 {
@@ -566,7 +579,7 @@ body[data-view="picker"]:before {
 .planet-picker {
   max-width: none;
   min-height: calc(100dvh - 80px);
-  margin: 80px auto 0;
+  margin: 16px auto 0;
   padding-bottom: 25px;
   position: relative;
   overflow: hidden;
@@ -849,7 +862,7 @@ dialog .actions .primary {
 }
 @media (max-width: 600px) {
   .planet-picker {
-    margin-top: 70px;
+    margin-top: 12px;
     min-height: calc(100dvh - 70px);
   }
   .destination-stage {
@@ -877,7 +890,7 @@ dialog .actions .primary {
     gap: 7px;
   }
   #planet-nav {
-    top: 53px;
+    top: calc(53px + env(safe-area-inset-top, 0px));
   }
   #planet-nav button {
     padding: 8px 12px;
@@ -1362,7 +1375,7 @@ body[data-view="form"] .panel.poster {
   width: min(420px, 100% - 24px);
   max-width: 420px;
   padding: 0;
-  margin: calc(56px + env(safe-area-inset-top)) auto
+  margin: calc(16px + env(safe-area-inset-top)) auto
     calc(12px + env(safe-area-inset-bottom));
 }
 .panel.poster .poster-image {
