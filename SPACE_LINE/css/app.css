@@ -1,3 +1,13 @@
+button,
+a[href],
+label,
+input,
+select,
+textarea,
+[role="button"] {
+  touch-action: manipulation;
+}
+
 .top {
   position: fixed;
   top: 0;
@@ -602,7 +612,7 @@ body[data-view="picker"]:before {
   height: clamp(330px, 52dvh, 570px);
   position: relative;
   perspective: 1200px;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
   cursor: grab;
   user-select: none;
   -webkit-user-select: none;
