@@ -86,8 +86,8 @@ const CONFIG = {
   },
   orbit: {
     segments: 512,
-    color: 0x427fa8,
-    opacity: 0.14,
+    color: 0x78cfff,
+    opacity: 0.65,
   },
 
   planets: {
@@ -662,9 +662,7 @@ function createOrbit(orbit) {
     pointOnOrbit(orbit, (index / CONFIG.orbit.segments) * Math.PI * 2),
   );
   const geometry = new THREE.BufferGeometry().setFromPoints(points);
-  const material = new THREE.LineDashedMaterial({
-    dashSize: 0.28,
-    gapSize: 0.48,
+  const material = new THREE.LineBasicMaterial({
     depthWrite: false,
     color: CONFIG.orbit.color,
     transparent: true,
@@ -1382,7 +1380,12 @@ function enablePicking() {
   canvas.addEventListener("pointermove", handleHover);
 }
 
-function resetCamera() {
+function resetCamera(topDown = false) {
+  stopFollowing();
+  const damping = controls.enableDamping;
+  controls.enableDamping = false;
+  controls.update();
+  controls.enableDamping = damping;
   targetSnap=null;
   activeTarget=null;
   targetKey='refresh';
@@ -1391,7 +1394,7 @@ function resetCamera() {
   const distance=extent/Math.sin(Math.atan(Math.tan(halfFov)*Math.min(1,camera.aspect)));
   controls.maxDistance=Math.max(CONFIG.controls.maxDistance,distance*1.4);
   if(scene.fog){scene.fog.near=distance+extent;scene.fog.far=distance+extent+120;}
-  camera.position.copy(CONFIG.camera.position).normalize().multiplyScalar(distance);
+  camera.position.copy(topDown ? new THREE.Vector3(0, 1, 0.001) : CONFIG.camera.position).normalize().multiplyScalar(distance);
   camera.lookAt(0,0,0);
   controls.target.set(0, 0, 0);
   controls.minDistance = CONFIG.controls.minDistance;
@@ -1848,7 +1851,7 @@ function installCheckinMarkers() {
       showRoutes = show;
     },
     focus: focusPlanet,
-    overview: resetCamera,
+    overview: () => resetCamera(true),
     findFree() {
       if(browseOnly)return false;
       const candidates=checkinMarkers.filter(m=>m.planet.name===state.followed&&!checkinRecords.some(r=>r.slotId===m.slotId));
