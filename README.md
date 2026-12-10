@@ -46,6 +46,6 @@ npm run build:solar
 QRコードの項目を変えるときは、読み取り側と合わせて確認してください。
 3D体験のリンクは `index.html` の `space-line-3d-url` に設定します。
 
-参加者の記録は `data/checkins.json` に保存されます。このデータは GitHub にアップロードしないでください。
+参加者の記録は `data/checkins.json` に保存されます。
 
 素材の出典は [credits.html](SPACE_LINE/credits.html) に記載しています。
